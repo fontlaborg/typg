@@ -1,14 +1,17 @@
 # typg
+
 made by FontLab https://www.fontlab.com/
 
 Ultra-fast font search/discovery toolkit in Rust with a matching Python API. typg tracks fontgrep/fontgrepc semantics (live scan + JSON cache subcommands) while reusing fontations + typf assets to stay lean.
 
 ## Components
+
 - `typg-core`: search engine built on `read-fonts`/`skrifa` (fontations) with cached-filter hooks.
 - `typg-cli`: clap-based CLI that mirrors fontgrep’s `find` flags and output modes (plain/columns/JSON/NDJSON).
 - `typg-python`: PyO3 bindings plus a Fire/Typer CLI shim (`typgpy`) so Python users get the same surface.
 
 ## Status
+
 - Live scans work: axes/features/scripts/tables/name/regex/codepoints/text/glyph-name filters plus STDIN/system font discovery.
 - Cache path now ships: `typg cache add/list/find/clean` writes a JSON cache file; `--jobs` controls ingest/search threads.
 - OS/2 weight, width, and family-class filters now ship across Rust/Python/HTTP surfaces.
@@ -24,16 +27,16 @@ indexing, no image rendering — just table reads and tag comparisons.
 
 **What's in the tables:**
 
-| Table | Contains | typg uses it for |
-|-------|----------|-----------------|
-| `name` | Human-readable strings: family name, designer, copyright | `--name`, `--creator`, `--license` filters |
-| `OS/2` | Weight class (100=Thin → 900=Black), width class (1–9), family class (serif vs sans-serif) | `--weight`, `--width`, `--family-class` filters |
-| `cmap` | Mapping from Unicode codepoints to glyphs — the font's promise that it can draw a character | `--codepoints`, `--text` filters |
-| `post` / `CFF ` | Glyph names (`post` format 2.0 in TrueType fonts, the charset in CFF fonts), e.g. `a.sc`, `f_f_i`, `uni0628` | `--glyph-names` filter |
-| `fvar` | Variable font axes: `wght` (weight), `wdth` (width), `opsz` (optical size), `ital`, `slnt` | `--axes`, `--variable` filters |
-| `GSUB` | Glyph substitution rules — features like `liga` (ligatures), `smcp` (small capitals), `onum` (oldstyle numerals) | `--features` filter |
-| `GPOS` | Glyph positioning rules — features like `kern` (kerning), `mark` (diacritics placement) | `--features` filter |
-| `GSUB`/`GPOS` script lists | Writing systems with dedicated shaping rules: `latn` (Latin), `cyrl` (Cyrillic), `arab` (Arabic), `deva` (Devanagari) | `--scripts` filter |
+| Table                      | Contains                                                                                                              | typg uses it for                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `name`                     | Human-readable strings: family name, designer, copyright                                                              | `--name`, `--creator`, `--license` filters      |
+| `OS/2`                     | Weight class (100=Thin → 900=Black), width class (1–9), family class (serif vs sans-serif)                            | `--weight`, `--width`, `--family-class` filters |
+| `cmap`                     | Mapping from Unicode codepoints to glyphs — the font's promise that it can draw a character                           | `--codepoints`, `--text` filters                |
+| `post` / `CFF `            | Glyph names (`post` format 2.0 in TrueType fonts, the charset in CFF fonts), e.g. `a.sc`, `f_f_i`, `uni0628`          | `--glyph-names` filter                          |
+| `fvar`                     | Variable font axes: `wght` (weight), `wdth` (width), `opsz` (optical size), `ital`, `slnt`                            | `--axes`, `--variable` filters                  |
+| `GSUB`                     | Glyph substitution rules — features like `liga` (ligatures), `smcp` (small capitals), `onum` (oldstyle numerals)      | `--features` filter                             |
+| `GPOS`                     | Glyph positioning rules — features like `kern` (kerning), `mark` (diacritics placement)                               | `--features` filter                             |
+| `GSUB`/`GPOS` script lists | Writing systems with dedicated shaping rules: `latn` (Latin), `cyrl` (Cyrillic), `arab` (Arabic), `deva` (Devanagari) | `--scripts` filter                              |
 
 **A query in plain English:** "Find me every font in `~/Fonts` that supports
 Cyrillic (`-s cyrl`), has small capitals (`-f smcp`), and is heavier than
@@ -60,6 +63,7 @@ continuous axes. `--variable` matches only these multi-axis files;
 `--axes wght,wdth` matches those with both weight and width axes.
 
 ## Install (source, today)
+
 ```bash
 # Rust CLI (quick install)
 ./install.sh
@@ -79,7 +83,9 @@ maturin develop --locked
 ```
 
 ## Usage
+
 ### CLI (`typg`)
+
 - Live scan a directory for small caps + Latin support: `typg find -f smcp -s latn ~/Fonts`
 - Accept STDIN paths: `fd .ttf ~/Fonts | typg find --stdin-paths --ndjson`
 - Include system font roots: `typg find --system-fonts --columns`
@@ -104,6 +110,7 @@ maturin develop --locked
 - Remote querying: `typg serve --bind 127.0.0.1:8765` exposes `/health` and `/search` (POST JSON with paths/filters, set `paths_only:true` to get a newline-ready list). With hpindex feature, `/search` also accepts `use_index:true` and optional `index_path` to query the LMDB index instead of live scanning.
 
 ### Python (`typg` / `typgpy`)
+
 ```python
 from typg import find, find_paths
 
@@ -139,6 +146,7 @@ except ImportError:
 CLI parity from Python: `typgpy find --paths ~/Fonts --scripts latn --features smcp --variable --paths_only True`.
 
 ### Rust library (`typg-core`)
+
 ```rust
 use std::path::PathBuf;
 use typg_core::query::Query;
@@ -151,27 +159,32 @@ let matches = search(&paths, &query, &SearchOptions::default())?;
 ```
 
 ## Migration (fontgrep/fontgrepc)
+
 - `typg find` mirrors `fontgrep find` flags already shipped (axes/features/scripts/tables/name/regex/codepoints/text/creator/license, STDIN, system fonts, JSON/NDJSON, columns/plain).
 - Cache subcommands mirror fontgrepc (`add/list/find/clean`) using a JSON cache file; keep using fontgrepc if you need SQLite today.
 - Weight/class/width shorthands are still planned; use explicit tag filters for now.
 - Output layout matches fontgrepc NDJSON; column widths are stable for downstream tooling.
 
 ## Build & release
+
 - macOS local builds: `./build.sh [release|debug]` emits the `typg` Rust CLI and the `typg` Python wheel/`typgpy` CLI (version comes from git tags via hatch-vcs).
 - Manual publishing: `./publish.sh [publish|rust-only|python-only|sync|check]` syncs Cargo crate versions to the current semver git tag, then pushes crates to crates.io and wheels to PyPI when credentials are present.
 - GitHub Actions: `release.yml` triggers on `vN.N.N` tags to build manylinux/macOS/Windows wheels, publish to PyPI, publish crates (`typg-core`, `typg-cli`, `typg-python`) to crates.io, and attach wheels to the GitHub release.
 
 ## Migration notes (fontgrep/fontgrepc → typg)
+
 - Flags mirror fontgrep; see `docs/spec.md` for any divergence.
 - Cache subcommands are available: `typg cache add/list/find/clean` manage a JSON cache file; live scans remain available via `typg find`.
 - NDJSON output matches fontgrepc conventions so log pipelines stay compatible.
 
 ## Contributing
+
 - Keep functions short and prefer deleting over adding.
 - Match fontgrep/fontgrepc semantics unless a deviation is documented in `docs/spec.md`.
 - Add tests (property for parsers, snapshot for CLI) before marking tasks done.
 
 ## Project links
+
 - Plan: `TASKS.md`
 - Tasks: `TODO.md`
 - Spec: `docs/spec.md`

@@ -2,22 +2,22 @@
 -s, --scripts <SCRIPTS>            Require fonts to cover these script tags
 ```
 
-This functionality must work in a multi-wise manner: 
+This functionality must work in a multi-wise manner:
 
-1. The font supports the input list of scripts 
+1. The font supports the input list of scripts
 
-(a) if the corresponding OpenType script tags are found in the font’s GSUB or GPOS script list for every input script 
+(a) if the corresponding OpenType script tags are found in the font’s GSUB or GPOS script list for every input script
 (b) OR if the font’s cmap covers each of the corresponding Unicode scripts for every input script.
 
 2. The input script tags should be either ISO 15924 or OpenType script tags
 
-3. OpenType
+1. OpenType
 
-Convert each input script tag to all supporting OpenType script tags. So if I query for "latf,deva", then we’re converting "latf" to ["latn"] and "deva" to ["deva", "dev2", "dev3"]. And then the font’s GSUB or GPOS script list MUST support at least ONE of each group, so the font’s GSUB or GPOS script lists must support "latn" AND "deva", or "latn" AND "dev2", or "latn" AND "dev3". 
+Convert each input script tag to all supporting OpenType script tags. So if I query for "latf,deva", then we’re converting "latf" to ["latn"] and "deva" to ["deva", "dev2", "dev3"]. And then the font’s GSUB or GPOS script list MUST support at least ONE of each group, so the font’s GSUB or GPOS script lists must support "latn" AND "deva", or "latn" AND "dev2", or "latn" AND "dev3".
 
-If the input script tag cannot be converted, then we treat it as an OpenType script explicitly, and check for the presence. 
+If the input script tag cannot be converted, then we treat it as an OpenType script explicitly, and check for the presence.
 
-4. Unicode 
+4. Unicode
 
 We convert each input script tag to a corresponding Unicode script identifier (multiple ISO script tags may map to the same Unicode script identifier).
 
@@ -25,21 +25,19 @@ In our view, the cmap supports a Unicode script if the font’s cmap (SMP or BMP
 
 Of course if the query is "latf,deva", then the font must support the Unicode script "Latin" and "Devanagari".
 
-
-
-====
+\====
 
 Now I have everything needed. Let me write the comprehensive answer.
 
 There are two distinct problems here. I'll cover each with the best crates and approaches, including the key caveat about the non-1:1 relationship between ISO 15924 and OpenType tags.
 
-***
+______________________________________________________________________
 
 ## The Core Caveat: ISO 15924 ≠ OpenType 1:1
 
 Before diving in: the OpenType spec explicitly states that OT script tags are **not guaranteed to match** ISO 15924 codes. OpenType predates ISO 15924, and some scripts have multiple OT tags for different shaping engine generations (e.g., `deva`/`dev2` for Devanagari, `beng`/`bng2` for Bengali). For most scripts, though, the 4-letter codes are identical (case-insensitive), so `from_iso15924_tag` in HarfBuzz/rustybuzz handles the mapping transparently.[1]
 
-***
+______________________________________________________________________
 
 ## ISO 15924 → OpenType Script Tag
 
@@ -117,7 +115,7 @@ fn main() {
 
 For the v2 shaping tags (`dev2`, `bng2`, `gjr2`, etc.) you'll need a small static lookup table since those don't exist in ISO 15924 at all.[1]
 
-***
+______________________________________________________________________
 
 ## ISO 15924 → Unicode Codepoint (Range or Representative)
 
@@ -173,7 +171,7 @@ fn parse_ranges(line: &str) -> Vec<(u32, u32)> {
 }
 ```
 
-**2. Parse `Scripts.txt` from the UCD directly.** Download `https://www.unicode.org/Public/16.0.0/ucd/Scripts.txt`  and parse the semicolon-delimited ranges at build time with a `build.rs`, generating a `static` lookup table:[10]
+**2. Parse `Scripts.txt` from the UCD directly.** Download `https://www.unicode.org/Public/16.0.0/ucd/Scripts.txt` and parse the semicolon-delimited ranges at build time with a `build.rs`, generating a `static` lookup table:[10]
 
 ```rust
 // In build.rs, outputs src/script_ranges.rs
@@ -192,7 +190,7 @@ for line in scripts_txt.lines() {
 }
 ```
 
-***
+______________________________________________________________________
 
 ## Handling Multi-OT-Tag Scripts
 
@@ -222,7 +220,7 @@ fn ot_tags_for_iso(iso: &str) -> (&'static str, Option<&'static str>) {
 
 The v2 tags are shaping-engine–specific and are not in ISO 15924, so this static table is the correct approach.[11][1]
 
-***
+______________________________________________________________________
 
 ## Recommended Cargo.toml
 
@@ -307,90 +305,97 @@ Sources
 [64] Read write a structure byte by byte - Programming - Arduino Forum https://forum.arduino.cc/t/read-write-a-structure-byte-by-byte/473508
 [65] How to convert 'struct' to '&[u8]'? - Stack Overflow https://stackoverflow.com/questions/28127165/how-to-convert-struct-to-u8
 
-====
+\====
 
 To handle ISO 15924 script tags, OpenType script tags, and Unicode codepoints in Rust, you have to approach the problem in two parts.
 Mapping ISO to OpenType involves dealing with font-shaping standards, while mapping ISO to Unicode involves querying Unicode Character Database (UCD) properties.
 Here is how you can implement both mappings in your Rust application.
+
 1. Mapping ISO Script Tags to OpenType Script Tags
-The general rule of thumb is that an OpenType script tag is simply the lowercase version of the 4-letter ISO 15924 script tag (e.g., ISO Latn maps to OpenType latn).
-However, OpenType introduced "version 2" tags for several complex scripts (mostly Indic scripts) to fix earlier shaping engine issues. For example, Devanagari (Deva) has an old tag deva and a new tag dev2. You usually want to map to the v2 tags if you are building modern text-shaping software.
-You can write a function that handles the known exceptions and falls back to simply lowercasing the ISO tag.
-/// Maps a 4-letter ISO 15924 script tag to a 4-byte OpenType script tag.
-pub fn iso_to_opentype(iso_tag: &str) -> [u8; 4] {
-    // Handle OpenType-specific exceptions (v2 scripts and aliases)
-    match iso_tag {
-        "Beng" => *b"bng2", // Bengali v2
-        "Deva" => *b"dev2", // Devanagari v2
-        "Gujr" => *b"gjr2", // Gujarati v2
-        "Guru" => *b"gur2", // Gurmukhi v2
-        "Knda" => *b"knd2", // Kannada v2
-        "Mlym" => *b"mlm2", // Malayalam v2
-        "Orya" => *b"ory2", // Odia v2
-        "Taml" => *b"tml2", // Tamil v2
-        "Telu" => *b"tel2", // Telugu v2
-        "Mtei" => *b"mte1", // Meetei Mayek
-        "Syrc" => *b"syrc", // Syriac
-        // Add any other specific aliases your app needs here
-        _ => {
-            // Default behavior: lowercase the ISO tag and pad with spaces if needed
-            let mut ot_tag = [b' '; 4];
-            let bytes = iso_tag.as_bytes();
-            for i in 0..bytes.len().min(4) {
-                ot_tag[i] = bytes[i].to_ascii_lowercase();
-            }
-            ot_tag
-        }
-    }
-}
+   The general rule of thumb is that an OpenType script tag is simply the lowercase version of the 4-letter ISO 15924 script tag (e.g., ISO Latn maps to OpenType latn).
+   However, OpenType introduced "version 2" tags for several complex scripts (mostly Indic scripts) to fix earlier shaping engine issues. For example, Devanagari (Deva) has an old tag deva and a new tag dev2. You usually want to map to the v2 tags if you are building modern text-shaping software.
+   You can write a function that handles the known exceptions and falls back to simply lowercasing the ISO tag.
+   /// Maps a 4-letter ISO 15924 script tag to a 4-byte OpenType script tag.
+   pub fn iso_to_opentype(iso_tag: &str) -> [u8; 4] {
+   // Handle OpenType-specific exceptions (v2 scripts and aliases)
+   match iso_tag {
+   "Beng" => \*b"bng2", // Bengali v2
+   "Deva" => \*b"dev2", // Devanagari v2
+   "Gujr" => \*b"gjr2", // Gujarati v2
+   "Guru" => \*b"gur2", // Gurmukhi v2
+   "Knda" => \*b"knd2", // Kannada v2
+   "Mlym" => \*b"mlm2", // Malayalam v2
+   "Orya" => \*b"ory2", // Odia v2
+   "Taml" => \*b"tml2", // Tamil v2
+   "Telu" => \*b"tel2", // Telugu v2
+   "Mtei" => \*b"mte1", // Meetei Mayek
+   "Syrc" => \*b"syrc", // Syriac
+   // Add any other specific aliases your app needs here
+   \_ => {
+   // Default behavior: lowercase the ISO tag and pad with spaces if needed
+   let mut ot_tag = [b' '; 4];
+   let bytes = iso_tag.as_bytes();
+   for i in 0..bytes.len().min(4) {
+   ot_tag[i] = bytes[i].to_ascii_lowercase();
+   }
+   ot_tag
+   }
+   }
+   }
 
 fn main() {
-    let latn_tag = iso_to_opentype("Latn");
-    let deva_tag = iso_to_opentype("Deva");
-    
-    println!("Latn -> {:?}", std::str::from_utf8(&latn_tag).unwrap()); // latn
-    println!("Deva -> {:?}", std::str::from_utf8(&deva_tag).unwrap()); // dev2
+let latn_tag = iso_to_opentype("Latn");
+let deva_tag = iso_to_opentype("Deva");
+
+```
+println!("Latn -> {:?}", std::str::from_utf8(&latn_tag).unwrap()); // latn
+println!("Deva -> {:?}", std::str::from_utf8(&deva_tag).unwrap()); // dev2
+```
+
 }
 
 2. Mapping ISO Script Tags to Unicode Codepoints
-To map ISO scripts to Unicode (or vice versa), the easiest and most robust method is to use the unicode-script crate. It provides an API mapped directly to the official Unicode properties.
-Add this to your Cargo.toml:
-[dependencies]
-unicode-script = "0.5"
+   To map ISO scripts to Unicode (or vice versa), the easiest and most robust method is to use the unicode-script crate. It provides an API mapped directly to the official Unicode properties.
+   Add this to your Cargo.toml:
+   [dependencies]
+   unicode-script = "0.5"
 
 Because an ISO script tag corresponds to many different Unicode codepoints, "mapping" usually means you want to either:
+
 1. Find out which ISO script a specific codepoint belongs to.
-2. Check if a given codepoint belongs to a specific ISO script tag.
-Here is how you do both using the crate:
-use unicode_script::{Script, UnicodeScript};
+1. Check if a given codepoint belongs to a specific ISO script tag.
+   Here is how you do both using the crate:
+   use unicode_script::{Script, UnicodeScript};
 
 fn main() {
-    // --- Direction 1: Codepoint -> ISO Script Tag ---
-    let my_char = 'Ω'; // Greek Omega
-    let script = my_char.script(); 
-    
-    // `.short_name()` returns the standard 4-letter ISO 15924 tag
-    println!("The ISO tag for '{}' is: {}", my_char, script.short_name()); 
-    // Output: The ISO tag for 'Ω' is: Grek
+// --- Direction 1: Codepoint -> ISO Script Tag ---
+let my_char = 'Ω'; // Greek Omega
+let script = my_char.script();
+
+```
+// `.short_name()` returns the standard 4-letter ISO 15924 tag
+println!("The ISO tag for '{}' is: {}", my_char, script.short_name()); 
+// Output: The ISO tag for 'Ω' is: Grek
 
 
-    // --- Direction 2: ISO Script Tag -> Checking Codepoints ---
-    let target_iso_tag = "Cyrl"; // Cyrillic
+// --- Direction 2: ISO Script Tag -> Checking Codepoints ---
+let target_iso_tag = "Cyrl"; // Cyrillic
+
+// Parse the ISO string into a strong Script enum
+if let Some(target_script) = Script::from_short_name(target_iso_tag) {
     
-    // Parse the ISO string into a strong Script enum
-    if let Some(target_script) = Script::from_short_name(target_iso_tag) {
-        
-        let test_char_1 = 'Д';
-        let test_char_2 = 'A';
-        
-        // Check if the codepoints belong to the mapped script
-        println!("Is '{}' Cyrillic? {}", test_char_1, test_char_1.script() == target_script); // true
-        println!("Is '{}' Cyrillic? {}", test_char_2, test_char_2.script() == target_script); // false
-        
-    } else {
-        println!("Unknown ISO 15924 tag: {}", target_iso_tag);
-    }
+    let test_char_1 = 'Д';
+    let test_char_2 = 'A';
+    
+    // Check if the codepoints belong to the mapped script
+    println!("Is '{}' Cyrillic? {}", test_char_1, test_char_1.script() == target_script); // true
+    println!("Is '{}' Cyrillic? {}", test_char_2, test_char_2.script() == target_script); // false
+    
+} else {
+    println!("Unknown ISO 15924 tag: {}", target_iso_tag);
+}
+```
+
 }
 
-===
-
+\===

@@ -1,14 +1,11 @@
 # made by FontLab https://www.fontlab.com/
 # CI layout mirrors typf/twasitors: lint gate, cross-platform tests, plus Python bindings check.
 name: CI
-
 on:
   push:
   pull_request:
-
 env:
   CARGO_TERM_COLOR: always
-
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -25,7 +22,6 @@ jobs:
         run: cargo fmt --all -- --check
       - name: clippy
         run: cargo clippy --workspace -- -D warnings
-
   test:
     needs: lint
     strategy:
@@ -51,7 +47,6 @@ jobs:
         run: cargo test --workspace
         env:
           PYO3_PYTHON: python
-
   # Exercise the optional LMDB-backed index path so the hpindex code doesn't rot.
   hpindex:
     needs: lint
@@ -68,7 +63,6 @@ jobs:
           key: hpindex
       - name: tests (hpindex feature)
         run: cargo test -p typg-core --features hpindex
-
   python:
     needs: lint
     runs-on: ubuntu-latest

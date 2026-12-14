@@ -5,9 +5,7 @@
 # workflow. Drafts create no git tag, so tag-derived versions are untouched.
 # The draft is deleted after a successful upload; on failure it stays for a retry.
 name: PyPI upload
-
 run-name: PyPI upload ${{ inputs.release }}
-
 on:
   workflow_dispatch:
     inputs:
@@ -15,14 +13,11 @@ on:
         description: "Draft release holding the files, e.g. pypi-staging-20261116230000-123"
         required: true
         type: string
-
 permissions:
   contents: read
-
 concurrency:
   group: pypi-upload-${{ inputs.release }}
   cancel-in-progress: false
-
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -42,7 +37,6 @@ jobs:
         with:
           name: dist
           path: dist/
-
   pypi:
     needs: fetch
     runs-on: ubuntu-latest
@@ -58,7 +52,6 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           skip-existing: true
-
   cleanup:
     needs: pypi
     runs-on: ubuntu-latest

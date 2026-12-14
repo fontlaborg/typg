@@ -12,11 +12,11 @@ Ultra-fast font search/discovery toolkit. Rust core with CLI and PyO3/Python bin
 
 Three-crate Cargo workspace (`Cargo.toml` at root with `resolver = "2"`):
 
-| Crate | Path | Role |
-|---|---|---|
-| `typg-core` | `core/typg-core/` | Search engine: discovery, metadata extraction (via `read-fonts`/`skrifa`), query evaluation, output formatting |
-| `typg-cli` | `cli/` | Clap-based CLI binary (`typg`): `find`, `cache {add,list,find,clean,info}`, `serve` subcommands |
-| `typg-python` | `py/typg-python/` | PyO3 bindings + Fire CLI shim (`typgpy`). Published as the `typg` Python package |
+| Crate         | Path              | Role                                                                                                           |
+| ------------- | ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| `typg-core`   | `core/typg-core/` | Search engine: discovery, metadata extraction (via `read-fonts`/`skrifa`), query evaluation, output formatting |
+| `typg-cli`    | `cli/`            | Clap-based CLI binary (`typg`): `find`, `cache {add,list,find,clean,info}`, `serve` subcommands                |
+| `typg-python` | `py/typg-python/` | PyO3 bindings + Fire CLI shim (`typgpy`). Published as the `typg` Python package                               |
 
 Note: the workspace `Cargo.toml` references member names `typg-core`, `typg-cli`, `typg-python` — but `typg-core` lives at `core/typg-core/` (not at root), and `typg-python` lives at `py/typg-python/`.
 
@@ -101,12 +101,12 @@ Default feature: `fontations` (enables `read-fonts` + `skrifa`). Always on in pr
 ## Architecture (data flow)
 
 1. **Discovery** (`discovery.rs`): `PathDiscovery` walks directories via `walkdir`, finds font files (TTF/OTF/TTC/OTC/WOFF/WOFF2). Optionally follows symlinks, includes system font dirs.
-2. **Metadata extraction** (`search.rs`): `read-fonts`/`skrifa` parse each face into `TypgFontFaceMeta` (names, axis/feature/script/table tags, codepoints, OS/2 fields). Parallel via `rayon`.
-3. **Query evaluation** (`query.rs`): `Query` struct holds filter criteria (tags, name/creator/license regex, codepoints, weight/width ranges, family class, variable-only). `Query::matches(&meta)` returns bool.
-4. **Output** (`output.rs`): `TypgFontFaceMatch` (meta + source path) streams to JSON/NDJSON/columns/plain text.
-5. **Cache** (in `cli/src/lib.rs`): JSON file at `~/.cache/typg/cache.json` (or `TYPOG_CACHE_PATH`). Subcommands: `add` (ingest), `list`, `find` (query cached), `clean` (remove missing), `info`.
-6. **Index** (`index.rs`, behind `hpindex`): LMDB at `~/.cache/typg/index/` (or `TYPOG_INDEX_PATH`). `FontIndex` struct with Roaring Bitmap inverted index for tags.
-7. **HTTP server** (`server.rs`): Axum-based, `typg serve --bind addr`. Endpoints: `GET /health`, `POST /search`.
+1. **Metadata extraction** (`search.rs`): `read-fonts`/`skrifa` parse each face into `TypgFontFaceMeta` (names, axis/feature/script/table tags, codepoints, OS/2 fields). Parallel via `rayon`.
+1. **Query evaluation** (`query.rs`): `Query` struct holds filter criteria (tags, name/creator/license regex, codepoints, weight/width ranges, family class, variable-only). `Query::matches(&meta)` returns bool.
+1. **Output** (`output.rs`): `TypgFontFaceMatch` (meta + source path) streams to JSON/NDJSON/columns/plain text.
+1. **Cache** (in `cli/src/lib.rs`): JSON file at `~/.cache/typg/cache.json` (or `TYPOG_CACHE_PATH`). Subcommands: `add` (ingest), `list`, `find` (query cached), `clean` (remove missing), `info`.
+1. **Index** (`index.rs`, behind `hpindex`): LMDB at `~/.cache/typg/index/` (or `TYPOG_INDEX_PATH`). `FontIndex` struct with Roaring Bitmap inverted index for tags.
+1. **HTTP server** (`server.rs`): Axum-based, `typg serve --bind addr`. Endpoints: `GET /health`, `POST /search`.
 
 ### Key types
 
@@ -120,6 +120,7 @@ Default feature: `fontations` (enables `read-fonts` + `skrifa`). Always on in pr
 ### Python surface
 
 Two packages exist in the wheel:
+
 - `typg` (`python/typg/__init__.py`) — public API: re-exports `find`, `find_paths`, `filter_cached` (+ `find_indexed`, `list_indexed`, `count_indexed` if hpindex)
 - `typg_python` (`python/typg_python/__init__.py`) — internal: imports from `_typg_python` native module, renames `find_py` → `find`, etc.
 
@@ -127,11 +128,11 @@ The native module is `typg_python._typg_python` (configured in `pyproject.toml` 
 
 ## Environment variables
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `TYPOG_SYSTEM_FONT_DIRS` | Override system font search paths (colon-separated) | OS defaults |
-| `TYPOG_CACHE_PATH` | JSON cache file location | `~/.cache/typg/cache.json` |
-| `TYPOG_INDEX_PATH` | LMDB index directory (hpindex) | `~/.cache/typg/index/` |
+| Variable                 | Purpose                                             | Default                    |
+| ------------------------ | --------------------------------------------------- | -------------------------- |
+| `TYPOG_SYSTEM_FONT_DIRS` | Override system font search paths (colon-separated) | OS defaults                |
+| `TYPOG_CACHE_PATH`       | JSON cache file location                            | `~/.cache/typg/cache.json` |
+| `TYPOG_INDEX_PATH`       | LMDB index directory (hpindex)                      | `~/.cache/typg/index/`     |
 
 ## Project conventions
 
